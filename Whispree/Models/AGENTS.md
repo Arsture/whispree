@@ -18,6 +18,7 @@
 | `TranscriptionState.swift` | 상태 머신 enum — `idle → recording → transcribing → correcting → inserting → idle`, `ModelState` enum |
 | `CapturedScreenshot.swift` | 녹음 중 캡처된 스크린샷 데이터 모델 — `Identifiable`, appName/timestamp/imageData |
 | `DeviceCapability.swift` | Apple Silicon 하드웨어 감지 — chipName, totalRAMGB, memoryBandwidthGBs, gpuCores. `static let current` 싱글톤 |
+| `MLXAudioModelSpec.swift` | MLX Audio STT 모델 레지스트리 (Qwen3-ASR, Fun-ASR-MLT-Nano GGUF) + 모델 ID 형식(`org/repo` / `org/repo/file.gguf` / 로컬 `.gguf` 경로) 판별·표시 헬퍼 |
 | `LocalModelSpec.swift` | 지원 MLX 모델 레지스트리 — text(Qwen3 1.7B/4B/8B, Coder 30B, GLM-4.7) + vision(Qwen3 VL 4B). `ModelCapability` enum |
 | `ModelCompatibility.swift` | 디바이스-모델 호환성 평가 (canirun.ai 방식) — `CompatibilityGrade` 6단계, RAM/속도 기반 점수 산출 |
 

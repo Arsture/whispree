@@ -199,7 +199,14 @@ final class ModelManager: ObservableObject {
     /// 캐시 판정 — 정상 다운 모델을 false로 잘못 판정하지 않도록 관대하게,
     /// 단 부분 다운로드(디렉토리만 생기고 실제 파일 없음)는 걸러냄.
     /// 조건: 디렉토리 존재 + `config.json` + 크기 10MB 이상인 `.safetensors` 최소 1개
+    /// GGUF id(`MLXAudioModelSpec` 참고)는 해당 `.gguf` 파일 존재 여부로 판정
     nonisolated static func isModelCached(repoId: String) -> Bool {
+        if MLXAudioModelSpec.isLocalFile(repoId) {
+            return FileManager.default.fileExists(atPath: repoId)
+        }
+        if let gguf = MLXAudioModelSpec.hfGGUFComponents(repoId) {
+            return isHFFileCached(repoId: gguf.repoId, filename: gguf.filename)
+        }
         let fm = FileManager.default
         let candidates = [
             fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/models/\(repoId)"),
@@ -245,6 +252,24 @@ final class ModelManager: ObservableObject {
         return false
     }
 
+    /// HF hub 캐시의 `snapshots/<hash>/<filename>`이 10MB 이상인 실제 파일(symlink 타겟)인지
+    nonisolated private static func isHFFileCached(repoId: String, filename: String) -> Bool {
+        let fm = FileManager.default
+        let snapshotsDir = fm.homeDirectoryForCurrentUser
+            .appendingPathComponent(".cache/huggingface/hub/models--" + repoId.replacingOccurrences(of: "/", with: "--"))
+            .appendingPathComponent("snapshots")
+        guard let snapshots = try? fm.contentsOfDirectory(at: snapshotsDir, includingPropertiesForKeys: nil) else {
+            return false
+        }
+        return snapshots.contains { snapshot in
+            let resolved = snapshot.appendingPathComponent(filename).resolvingSymlinksInPath()
+            guard let size = (try? fm.attributesOfItem(atPath: resolved.path))?[.size] as? NSNumber else {
+                return false
+            }
+            return size.int64Value >= 10_000_000
+        }
+    }
+
     /// WhisperKit 모델 캐시 판정 — 자체 포맷 사용 (~/Documents/huggingface/models/...)
     nonisolated static func isWhisperKitCached() -> Bool {
         let fm = FileManager.default
@@ -258,6 +283,9 @@ final class ModelManager: ObservableObject {
     }
 
     private func modelCachePaths(repoId: String) -> [URL] {
+        // 사용자가 고른 로컬 GGUF 파일은 앱이 받은 게 아니므로 절대 지우지 않는다
+        if MLXAudioModelSpec.isLocalFile(repoId) { return [] }
+        let repoId = MLXAudioModelSpec.hfGGUFComponents(repoId)?.repoId ?? repoId
         let fm = FileManager.default
         let hfSlug = repoId.replacingOccurrences(of: "/", with: "--")
         return [
@@ -469,6 +497,19 @@ final class ModelManager: ObservableObject {
             await appState.switchSTTProvider(to: originalType)
         }
         isMLXAudioDownloading = false
+    }
+
+    /// MLX Audio 모델 변경. MLX Audio가 현재 STT면 바로 로드(미캐시면 worker가 다운로드)한다.
+    func selectMLXAudioModel(_ modelId: String) async {
+        guard appState.settings.mlxAudioModelId != modelId, !isMLXAudioDownloading else { return }
+        appState.settings.mlxAudioModelId = modelId
+        let cached = Self.isModelCached(repoId: modelId)
+        modelCacheStates[modelId] = cached
+        mlxAudioDownloadState = cached ? .ready : .notDownloaded
+
+        if appState.settings.sttProviderType == .mlxAudio {
+            await downloadMLXAudioModel()
+        }
     }
 
     // MARK: - 기존 메서드 (온보딩/초기 설정)

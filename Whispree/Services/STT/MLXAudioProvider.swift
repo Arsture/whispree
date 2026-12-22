@@ -11,6 +11,8 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
     private var _isReady = false
     private let modelId: String
     private let workerPath: String
+    /// 번들의 pyproject.toml이 Application Support 사본과 달라 방금 갱신됨 → setup에서 `uv sync` 필요
+    private let workerDependenciesChanged: Bool
 
     func validate() -> ProviderValidation {
         _isReady ? .valid : .invalid("MLX Audio 모델이 로드되지 않았습니다.")
@@ -41,10 +43,10 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
 
     init(modelId: String = "mlx-community/Qwen3-ASR-1.7B-8bit") {
         self.modelId = modelId
-        workerPath = Self.resolveWorkerPath()
+        (workerPath, workerDependenciesChanged) = Self.resolveWorkerPath()
     }
 
-    private static func resolveWorkerPath() -> String {
+    private static func resolveWorkerPath() -> (path: String, dependenciesChanged: Bool) {
         let fm = FileManager.default
 
         // 1. Application Support (쓰기 가능한 런타임 경로)
@@ -52,31 +54,35 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
             .appendingPathComponent("Whispree/mlx-worker")
         let appSupportPath = appSupportURL.path
 
-        if fm.fileExists(atPath: appSupportPath + "/mlx_worker.py") {
-            return appSupportPath
-        }
-
-        // 2. 번들에서 Application Support로 복사
+        // 2. 번들 worker를 Application Support로 복사 — 내용이 다를 때만 (앱 업데이트로 바뀐 worker/의존성 반영).
+        //    pyproject.toml이 바뀌었으면 setup에서 `uv sync`로 venv를 맞춘다.
         if let bundlePath = Bundle.main.resourcePath.map({ $0 + "/mlx-worker" }),
            fm.fileExists(atPath: bundlePath + "/mlx_worker.py")
         {
             try? fm.createDirectory(at: appSupportURL, withIntermediateDirectories: true)
+            var dependenciesChanged = false
             for file in ["mlx_worker.py", "pyproject.toml"] {
                 let src = bundlePath + "/" + file
                 let dst = appSupportPath + "/" + file
+                guard !fm.contentsEqual(atPath: src, andPath: dst) else { continue }
                 try? fm.removeItem(atPath: dst)
                 try? fm.copyItem(atPath: src, toPath: dst)
+                if file == "pyproject.toml" { dependenciesChanged = true }
             }
-            return appSupportPath
+            return (appSupportPath, dependenciesChanged)
+        }
+
+        if fm.fileExists(atPath: appSupportPath + "/mlx_worker.py") {
+            return (appSupportPath, false)
         }
 
         // 3. 개발 모드 — 프로젝트 디렉토리
         let devPath = fm.currentDirectoryPath + "/mlx-worker"
         if fm.fileExists(atPath: devPath + "/mlx_worker.py") {
-            return devPath
+            return (devPath, false)
         }
 
-        return appSupportPath // fallback
+        return (appSupportPath, false) // fallback
     }
 
     func setup() async throws {
@@ -91,9 +97,9 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
         // 고아 프로세스 정리
         Self.killOrphanedWorkers()
 
-        // uv sync (첫 실행 시 의존성 설치)
+        // uv sync (첫 실행 또는 worker 의존성 변경 시). `uv run`의 암묵적 sync는 ready 타임아웃에 걸릴 수 있다.
         let venvPath = workerPath + "/.venv"
-        if !FileManager.default.fileExists(atPath: venvPath) {
+        if workerDependenciesChanged || !FileManager.default.fileExists(atPath: venvPath) {
             let syncProcess = Process()
             syncProcess.executableURL = URL(fileURLWithPath: uvPath)
             syncProcess.arguments = ["sync"]

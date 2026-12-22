@@ -32,11 +32,13 @@ struct ModelSettingsView: View {
 
                         Divider()
 
-                        let mlxCompat = ModelCompatibility.evaluate(modelSizeBytes: 1_000_000_000)
+                        let mlxModelId = appState.settings.mlxAudioModelId
+                        let mlxSize = MLXAudioModelSpec.sizeBytes(for: mlxModelId)
+                        let mlxCompat = ModelCompatibility.evaluate(modelSizeBytes: mlxSize)
                         DownloadableModelRow(
-                            name: "Qwen3-ASR-1.7B-8bit",
-                            description: "mlx-audio, 한중일영 (uv 필요)",
-                            metrics: .local(size: "~1.0 GB", ramPercent: mlxCompat.ramUsagePercent, tokPerSec: nil, qualityScore: 65, grade: mlxCompat.grade),
+                            name: MLXAudioModelSpec.displayName(for: mlxModelId),
+                            description: "\(MLXAudioModelSpec.description(for: mlxModelId)) (uv 필요)",
+                            metrics: .local(size: MLXAudioModelSpec.sizeDescription(bytes: mlxSize), ramPercent: mlxCompat.ramUsagePercent, tokPerSec: nil, qualityScore: MLXAudioModelSpec.find(mlxModelId)?.qualityScore ?? 65, grade: mlxCompat.grade),
                             state: modelManager.mlxAudioDownloaded ? .ready : modelManager.mlxAudioDownloadState,
                             onDownload: { Task { await modelManager.downloadMLXAudioModel() } },
                             onDelete: { modelManager.deleteMLXAudioModel() }
@@ -49,7 +51,7 @@ struct ModelSettingsView: View {
                     let sttOverhead: Int64 = {
                         switch appState.settings.sttProviderType {
                         case .whisperKit: return 1_500_000_000
-                        case .mlxAudio: return 1_000_000_000
+                        case .mlxAudio: return MLXAudioModelSpec.sizeBytes(for: appState.settings.mlxAudioModelId)
                         case .groq: return 0
                         }
                     }()

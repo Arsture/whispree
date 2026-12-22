@@ -42,6 +42,7 @@ SwiftUI 뷰 레이어. 대시보드, 설정, 온보딩, 전사 오버레이, Qui
 | `SettingsView.swift` | 설정 탭 컨테이너 |
 | `GeneralSettingsView.swift` | 일반 설정 (핫키, 시작 시 실행 등) |
 | `STTSettingsView.swift` | STT 프로바이더 선택 + 모델 메트릭 표시 |
+| `MLXAudioModelPicker.swift` | MLX Audio 선택 시 STT 모델 선택 (레지스트리 모델 + 로컬 GGUF 파일 NSOpenPanel) |
 | `LLMSettingsView.swift` | LLM 프로바이더 선택, 모델 선택(text/vision), 스크린샷 컨텍스트 토글, 교정 모드, OpenAI 인증 |
 | `ModelSettingsView.swift` | 모델 다운로드/관리 + 디바이스 정보 + Can I Run 호환성 |
 | `DomainWordSetsView.swift` | 도메인 단어 세트 편집 |
