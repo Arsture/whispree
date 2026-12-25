@@ -24,11 +24,13 @@ struct STTSettingsView: View {
 
                         Divider()
 
-                        let mlxCompat = ModelCompatibility.evaluate(modelSizeBytes: 1_000_000_000)
+                        let mlxModelId = appState.settings.mlxAudioModelId
+                        let mlxSize = MLXAudioModelSpec.sizeBytes(for: mlxModelId)
+                        let mlxCompat = ModelCompatibility.evaluate(modelSizeBytes: mlxSize)
                         STTProviderRow(
                             title: "MLX Audio",
-                            description: "mlx-audio, 한중일영 (uv 필요)",
-                            metrics: .local(size: "~1.0 GB", ramPercent: mlxCompat.ramUsagePercent, tokPerSec: nil, qualityScore: 65, grade: mlxCompat.grade),
+                            description: "\(MLXAudioModelSpec.displayName(for: mlxModelId)) (uv 필요)",
+                            metrics: .local(size: MLXAudioModelSpec.sizeDescription(bytes: mlxSize), ramPercent: mlxCompat.ramUsagePercent, tokPerSec: nil, qualityScore: MLXAudioModelSpec.find(mlxModelId)?.qualityScore ?? 65, grade: mlxCompat.grade),
                             isSelected: appState.settings.sttProviderType == .mlxAudio,
                             state: appState.settings.sttProviderType == .mlxAudio ? appState.whisperModelState : (modelManager.mlxAudioDownloaded ? .ready : .notDownloaded),
                             onSelect: {
@@ -52,6 +54,10 @@ struct STTSettingsView: View {
                             }
                         )
                     }
+                }
+
+                if appState.settings.sttProviderType == .mlxAudio {
+                    MLXAudioModelPicker()
                 }
 
                 // Groq API Key

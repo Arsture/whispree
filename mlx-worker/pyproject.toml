@@ -9,6 +9,8 @@ dependencies = [
     "mlx-vlm>=0.6.3",
     "soundfile>=0.12.0",
     "numpy>=2.0.0",
+    # GGUF STT 모델(Fun-ASR 등) 런타임. 0.x는 API가 바뀔 수 있어 minor 고정
+    "transcribe-cpp>=0.6.0,<0.7",
 ]
 
 [tool.uv]

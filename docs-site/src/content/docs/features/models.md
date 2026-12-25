@@ -9,7 +9,7 @@ description: 로컬 모델 레지스트리, ‘Can I Run’ 호환성 등급, �
 
 설정 → 모델에서 지원 모델을 받고 관리합니다.
 
-- **STT**: WhisperKit Large V3 Turbo(~1.5 GB), Qwen3-ASR-1.7B-8bit(~1.0 GB).
+- **STT**: WhisperKit Large V3 Turbo(~1.5 GB), MLX Audio에서 고른 모델(Qwen3-ASR-1.7B-8bit ~1.0 GB 또는 Fun-ASR-MLT-Nano ~0.9 GB).
 - **교정(텍스트)**: Qwen3(1.7B/4B 기본/8B), Qwen3 Coder 30B, Gemma 4(2B/4B/26B MoE/31B), SuperGemma4 26B, GLM-4.7 Flash 등.
 - **교정(비전)**: Qwen3-VL-4B, DiffusionGemma 26B A4B.
 
