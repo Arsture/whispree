@@ -343,6 +343,17 @@ final class DictationQueueTests: XCTestCase {
         XCTAssertEqual(queue.startDeliveryIfPossible(), second)
     }
 
+    func testEmptyTranscriptIsSkippedAndUnblocksLaterJobs() throws {
+        let queue = DictationQueueState()
+        let first = try XCTUnwrap(queue.enqueue(snapshot: snapshot(), audio: .memory([1])))
+        let second = try XCTUnwrap(queue.enqueue(snapshot: snapshot(), audio: .memory([2])))
+        queue.completeSTT(jobID: first, text: " \n", requiresLLM: true)
+        queue.completeSTT(jobID: second, text: "second", requiresLLM: false)
+
+        XCTAssertNotEqual(queue.job(id: first)?.status, .correcting)
+        XCTAssertEqual(queue.startDeliveryIfPossible(), second)
+    }
+
     func testLLMFailureFallsBackToRawAndDelivers() throws {
         let queue = DictationQueueState()
         let first = try XCTUnwrap(queue.enqueue(snapshot: snapshot(), audio: .memory([1])))

@@ -319,6 +319,11 @@ final class DictationQueueState {
         guard let index = jobs.firstIndex(where: { $0.id == jobID }) else { return }
         guard !jobs[index].status.isTerminal else { return }
         releaseSTTPermitIfNeeded(index: index)
+        // 인식된 말이 없고 붙여넣을 스크린샷도 없으면 건너뛴다 — 빈 문자열을 붙여넣거나 기록·클립보드에 남기지 않는다
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !jobs[index].needsScreenshotSelection {
+            skipJob(jobID: jobID)
+            return
+        }
         jobs[index].transcribedText = text
         jobs[index].status = requiresLLM ? .correcting : .readyForDelivery
     }
