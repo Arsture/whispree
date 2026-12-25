@@ -1,0 +1,52 @@
+name: Verify PR 16 and 17 (temporary)
+on:
+  push:
+    branches: [ci/verify-pr16-pr17]
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: new, ref: ""}
+    name: app-${{ matrix.name }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ matrix.ref }}
+      - name: Use the new E2E test on the baseline too
+        if: matrix.ref != ''
+        run: git checkout ${{ github.sha }} -- WhispreeTests/E2E/PipelineE2ETests.swift
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: brew install xcodegen && xcodegen generate
+      - name: Metal toolchain
+        run: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild -project Whispree.xcodeproj -scheme Whispree -destination 'platform=macOS,arch=arm64' \
+            -skipMacroValidation -skipPackagePluginValidation -derivedDataPath dd \
+            CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" ENABLE_HARDENED_RUNTIME=NO \
+            build-for-testing 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD|Resolved|@ [0-9]" || true
+          grep -q "TEST BUILD SUCCEEDED" build.log
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          xcodebuild -project Whispree.xcodeproj -scheme Whispree -destination 'platform=macOS,arch=arm64' \
+            -skipMacroValidation -skipPackagePluginValidation -derivedDataPath dd \
+            -skip-testing:WhispreeTests/PipelineE2ETests test-without-building 2>&1 | tee unit.log | grep -E "Test Case.*(failed|skipped)|error:|Executed|TEST" 
+      - name: WhisperKit E2E tests
+        if: success() || failure()
+        timeout-minutes: 45
+        run: |
+          set -o pipefail
+          xcodebuild -project Whispree.xcodeproj -scheme Whispree -destination 'platform=macOS,arch=arm64' \
+            -skipMacroValidation -skipPackagePluginValidation -derivedDataPath dd \
+            -only-testing:WhispreeTests/PipelineE2ETests test-without-building 2>&1 | tee e2e.log | grep -E "Test Case|XCT.* failed|Executed|TEST|SKIP|crash|Crash" || { echo "--- tail"; tail -80 e2e.log; false; }
