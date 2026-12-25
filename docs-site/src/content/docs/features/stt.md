@@ -22,7 +22,7 @@ STT(Speech-to-Text)는 말소리를 글로 바꾸는 엔진입니다. Whispree�
 설정 → STT에서 **MLX Audio**를 고르면 아래에 **MLX Audio 모델** 목록이 나타납니다.
 
 - **Qwen3-ASR-1.7B-8bit** *(기본)* — mlx-audio로 실행.
-- **Fun-ASR-MLT-Nano (Q8_0)** — GGUF 모델을 [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp)로 실행. 31개 언어 지원. 고르면 Hugging Face에서 자동으로 받습니다.
+- **Fun-ASR-MLT-Nano (Q8_0)** — GGUF 모델을 [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp)로 실행. 31개 언어 지원(스페인어·프랑스어·독일어는 미지원). 고르면 Hugging Face에서 자동으로 받습니다.
 - **로컬 GGUF 파일 선택…** — 다른 앱이 이미 받아둔 GGUF 모델 파일을 다시 받지 않고 그대로 씁니다. 이 파일은 Whispree가 삭제하지 않습니다.
 
 GGUF 모델은 받아쓰기 전에 Silero VAD로 말 사이 쉼을 기준으로 오디오를 나눠 각 구간을 따로 변환합니다. Fun-ASR는 쉼 뒤의 말을 빠뜨리는 경향이 있기 때문입니다. 모델과 같은 폴더에 `silero-vad*.gguf`가 있으면 그것을, 없으면 Hugging Face에서 받은 것을 씁니다.

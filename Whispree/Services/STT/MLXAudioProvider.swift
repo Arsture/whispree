@@ -11,8 +11,6 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
     private var _isReady = false
     private let modelId: String
     private let workerPath: String
-    /// 번들의 pyproject.toml이 Application Support 사본과 달라 방금 갱신됨 → setup에서 `uv sync` 필요
-    private let workerDependenciesChanged: Bool
 
     func validate() -> ProviderValidation {
         _isReady ? .valid : .invalid("MLX Audio 모델이 로드되지 않았습니다.")
@@ -43,10 +41,10 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
 
     init(modelId: String = "mlx-community/Qwen3-ASR-1.7B-8bit") {
         self.modelId = modelId
-        (workerPath, workerDependenciesChanged) = Self.resolveWorkerPath()
+        workerPath = Self.resolveWorkerPath()
     }
 
-    private static func resolveWorkerPath() -> (path: String, dependenciesChanged: Bool) {
+    private static func resolveWorkerPath() -> String {
         let fm = FileManager.default
 
         // 1. Application Support (쓰기 가능한 런타임 경로)
@@ -55,34 +53,31 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
         let appSupportPath = appSupportURL.path
 
         // 2. 번들 worker를 Application Support로 복사 — 내용이 다를 때만 (앱 업데이트로 바뀐 worker/의존성 반영).
-        //    pyproject.toml이 바뀌었으면 setup에서 `uv sync`로 venv를 맞춘다.
         if let bundlePath = Bundle.main.resourcePath.map({ $0 + "/mlx-worker" }),
            fm.fileExists(atPath: bundlePath + "/mlx_worker.py")
         {
             try? fm.createDirectory(at: appSupportURL, withIntermediateDirectories: true)
-            var dependenciesChanged = false
             for file in ["mlx_worker.py", "pyproject.toml"] {
                 let src = bundlePath + "/" + file
                 let dst = appSupportPath + "/" + file
                 guard !fm.contentsEqual(atPath: src, andPath: dst) else { continue }
                 try? fm.removeItem(atPath: dst)
                 try? fm.copyItem(atPath: src, toPath: dst)
-                if file == "pyproject.toml" { dependenciesChanged = true }
             }
-            return (appSupportPath, dependenciesChanged)
+            return appSupportPath
         }
 
         if fm.fileExists(atPath: appSupportPath + "/mlx_worker.py") {
-            return (appSupportPath, false)
+            return appSupportPath
         }
 
         // 3. 개발 모드 — 프로젝트 디렉토리
         let devPath = fm.currentDirectoryPath + "/mlx-worker"
         if fm.fileExists(atPath: devPath + "/mlx_worker.py") {
-            return (devPath, false)
+            return devPath
         }
 
-        return (appSupportPath, false) // fallback
+        return appSupportPath // fallback
     }
 
     func setup() async throws {
@@ -97,18 +92,18 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
         // 고아 프로세스 정리
         Self.killOrphanedWorkers()
 
-        // uv sync (첫 실행 또는 worker 의존성 변경 시). `uv run`의 암묵적 sync는 ready 타임아웃에 걸릴 수 있다.
-        let venvPath = workerPath + "/.venv"
-        if workerDependenciesChanged || !FileManager.default.fileExists(atPath: venvPath) {
-            let syncProcess = Process()
-            syncProcess.executableURL = URL(fileURLWithPath: uvPath)
-            syncProcess.arguments = ["sync"]
-            syncProcess.currentDirectoryURL = URL(fileURLWithPath: workerPath)
-            try syncProcess.run()
-            syncProcess.waitUntilExit()
-            guard syncProcess.terminationStatus == 0 else {
-                throw STTError.transcriptionFailed("uv sync failed")
-            }
+        // uv sync — 항상 실행 (멱등, 변경 없으면 거의 즉시 리턴). MLXLMPythonProvider와 동일.
+        // 조건부로 건너뛰면 sync가 한 번 실패한 뒤 다시 시도되지 않고, `uv run`의 암묵적 sync가 ready 타임아웃에 걸린다.
+        let syncProcess = Process()
+        syncProcess.executableURL = URL(fileURLWithPath: uvPath)
+        syncProcess.arguments = ["sync"]
+        syncProcess.currentDirectoryURL = URL(fileURLWithPath: workerPath)
+        syncProcess.standardOutput = FileHandle.nullDevice
+        syncProcess.standardError = FileHandle.nullDevice
+        try syncProcess.run()
+        syncProcess.waitUntilExit()
+        guard syncProcess.terminationStatus == 0 else {
+            throw STTError.transcriptionFailed("uv sync failed")
         }
 
         // 파이프 설정
@@ -138,7 +133,9 @@ final class MLXAudioProvider: STTProvider, @unchecked Sendable {
 
         // 모델 로드
         try sendCommand(["cmd": "load", "model": modelId])
-        let loadResponse = try await readResponse(timeout: 120) // 모델 다운로드 포함 시 오래 걸릴 수 있음
+        // 캐시에 없으면 load가 다운로드까지 포함하므로(약 1GB) 넉넉히 기다린다
+        let loadTimeout: TimeInterval = ModelManager.isModelCached(repoId: modelId) ? 120 : 1800
+        let loadResponse = try await readResponse(timeout: loadTimeout)
         guard loadResponse["ok"] as? Bool == true else {
             let error = loadResponse["error"] as? String ?? "Unknown error"
             throw STTError.transcriptionFailed("모델 로드 실패: \(error)")

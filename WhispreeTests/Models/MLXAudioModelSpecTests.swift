@@ -34,6 +34,11 @@ final class MLXAudioModelSpecTests: XCTestCase {
         )
     }
 
+    func testRecordedIdHidesLocalPath() {
+        XCTAssertEqual(MLXAudioModelSpec.recordedId(for: "/Users/me/models/Fun-ASR.gguf"), "Fun-ASR.gguf")
+        XCTAssertEqual(MLXAudioModelSpec.recordedId(for: MLXAudioModelSpec.funASRMLTNanoId), MLXAudioModelSpec.funASRMLTNanoId)
+    }
+
     // MARK: - Cache detection
 
     func testLocalGGUFCachedOnlyWhenFileExists() throws {

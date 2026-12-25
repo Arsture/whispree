@@ -30,7 +30,7 @@ struct MLXAudioModelSpec: Identifiable, Hashable {
         MLXAudioModelSpec(
             id: funASRMLTNanoId,
             displayName: "Fun-ASR-MLT-Nano (Q8_0)",
-            description: "transcribe.cpp GGUF, 31개 언어 · 무음 구간 분할(Silero VAD)",
+            description: "transcribe.cpp GGUF, 31개 언어(스페인어·프랑스어·독일어 제외) · 무음 구간 분할(Silero VAD)",
             sizeBytes: 891_271_392,
             // 품질 미측정 — Qwen3-ASR과 같은 등급으로 표기
             qualityScore: 65
@@ -64,6 +64,11 @@ struct MLXAudioModelSpec: Identifiable, Hashable {
             return ((name as NSString).deletingPathExtension) + " (로컬)"
         }
         return (modelId as NSString).lastPathComponent
+    }
+
+    /// 기록·내보내기용 id. 로컬 파일은 사용자 이름이 든 절대 경로 대신 파일명만 남긴다
+    static func recordedId(for modelId: String) -> String {
+        isLocalFile(modelId) ? (modelId as NSString).lastPathComponent : modelId
     }
 
     static func description(for modelId: String) -> String {

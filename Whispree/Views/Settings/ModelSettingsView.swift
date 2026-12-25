@@ -41,7 +41,7 @@ struct ModelSettingsView: View {
                             metrics: .local(size: MLXAudioModelSpec.sizeDescription(bytes: mlxSize), ramPercent: mlxCompat.ramUsagePercent, tokPerSec: nil, qualityScore: MLXAudioModelSpec.find(mlxModelId)?.qualityScore ?? 65, grade: mlxCompat.grade),
                             state: modelManager.mlxAudioDownloaded ? .ready : modelManager.mlxAudioDownloadState,
                             onDownload: { Task { await modelManager.downloadMLXAudioModel() } },
-                            onDelete: { modelManager.deleteMLXAudioModel() }
+                            onDelete: MLXAudioModelSpec.isLocalFile(mlxModelId) ? nil : { modelManager.deleteMLXAudioModel() }
                         )
                     }
                 }
@@ -177,7 +177,8 @@ struct DownloadableModelRow: View {
     var totalBytes: Int64? = nil
     let onDownload: () -> Void
     var onCancel: (() -> Void)? = nil
-    let onDelete: () -> Void
+    /// nil이면 삭제 버튼을 숨긴다 (사용자가 고른 로컬 파일)
+    let onDelete: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -258,8 +259,10 @@ struct DownloadableModelRow: View {
                 Label("준비됨", systemImage: "checkmark.circle.fill")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("삭제", role: .destructive) { onDelete() }
-                    .font(.caption).controlSize(.small)
+                if let onDelete {
+                    Button("삭제", role: .destructive) { onDelete() }
+                        .font(.caption).controlSize(.small)
+                }
             }
         case let .error(msg):
             HStack {

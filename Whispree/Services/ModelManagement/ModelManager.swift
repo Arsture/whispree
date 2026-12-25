@@ -500,8 +500,14 @@ final class ModelManager: ObservableObject {
     }
 
     /// MLX Audio 모델 변경. MLX Audio가 현재 STT면 바로 로드(미캐시면 worker가 다운로드)한다.
+    /// 이미 고른 모델이면 로드에 실패한 상태일 때만 다시 시도한다.
     func selectMLXAudioModel(_ modelId: String) async {
-        guard appState.settings.mlxAudioModelId != modelId, !isMLXAudioDownloading else { return }
+        guard !isMLXAudioDownloading else { return }
+        if appState.settings.mlxAudioModelId == modelId {
+            guard appState.settings.sttProviderType == .mlxAudio, case .error = appState.whisperModelState else { return }
+            await downloadMLXAudioModel()
+            return
+        }
         appState.settings.mlxAudioModelId = modelId
         let cached = Self.isModelCached(repoId: modelId)
         modelCacheStates[modelId] = cached
@@ -594,6 +600,8 @@ final class ModelManager: ObservableObject {
     }
 
     func deleteMLXAudioModel() {
+        // 사용자 파일은 지우지 않으므로 상태도 그대로 둔다
+        guard !MLXAudioModelSpec.isLocalFile(appState.settings.mlxAudioModelId) else { return }
         if appState.settings.sttProviderType == .mlxAudio {
             Task { await appState.sttProvider?.teardown() }
             appState.sttProvider = nil

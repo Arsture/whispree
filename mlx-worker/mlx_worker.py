@@ -28,8 +28,13 @@ VAD_HF_FILE = "silero-vad-v6.2-F32.gguf"
 # VAD segmentation (gguf backend). Pauses between spoken sentences can be ~200 ms,
 # and Fun-ASR drops everything after one, so split on short silences.
 VAD_MIN_SILENCE_MS = 200
+# The library default (250) drops short replies such as "네" between two pauses.
+VAD_MIN_SPEECH_MS = 100
 VAD_MAX_SPEECH_MS = 25_000
 VAD_PAD_SAMPLES = SAMPLE_RATE // 5  # up to 200 ms context on both sides
+# Fun-ASR barely follows the language code on short segments: Korean came out as
+# Chinese or Japanese ("물 좀 주세요." -> "水，請帶。"). A Korean hotword keeps it in Korean.
+LANGUAGE_HOTWORDS = {"ko": ["한국어"]}
 
 
 def _respond(data: dict):
@@ -80,7 +85,7 @@ def handle_load(model_id: str):
     """Load an mlx-audio STT model, or a GGUF model via transcribe.cpp."""
     global _model, _model_id, _backend
     try:
-        if model_id.endswith(".gguf"):
+        if model_id.lower().endswith(".gguf"):
             _load_gguf(model_id)
             _backend = "gguf"
         else:
@@ -105,16 +110,17 @@ def _read_pcm(audio_path: str) -> np.ndarray:
 
 
 def _speech_spans(pcm: np.ndarray) -> list[tuple[int, int]]:
-    """Speech spans from Silero VAD, padded without overlapping. Whole clip without VAD
-    or when VAD finds no speech (better to let the model decide than drop the audio)."""
+    """Speech spans from Silero VAD, padded without overlapping. Whole clip without VAD;
+    none when VAD finds no speech, because Fun-ASR invents a sentence for silence."""
     if _vad is None:
         return [(0, len(pcm))]
     with _vad.vad_session() as vad:
         segments = vad.run(
-            pcm, min_silence_ms=VAD_MIN_SILENCE_MS, max_speech_ms=VAD_MAX_SPEECH_MS
+            pcm,
+            min_speech_ms=VAD_MIN_SPEECH_MS,
+            min_silence_ms=VAD_MIN_SILENCE_MS,
+            max_speech_ms=VAD_MAX_SPEECH_MS,
         ).segments
-    if not segments:
-        return [(0, len(pcm))]
     spans: list[tuple[int, int]] = []
     for i, seg in enumerate(segments):
         prev_end = segments[i - 1].end_sample if i > 0 else 0
@@ -129,10 +135,11 @@ def _transcribe_gguf(audio_path: str, language: str | None) -> str:
     pcm = _read_pcm(audio_path)
     if language not in _model.capabilities.languages:
         language = None  # auto-detect
+    hotwords = LANGUAGE_HOTWORDS.get(language) if _model.supports("vocabulary") else None
     texts = []
     with _model.session() as session:
         for start, end in _speech_spans(pcm):
-            text = session.run(pcm[start:end], language=language).text.strip()
+            text = session.run(pcm[start:end], language=language, vocabulary=hotwords).text.strip()
             if text:
                 texts.append(text)
     return " ".join(texts)

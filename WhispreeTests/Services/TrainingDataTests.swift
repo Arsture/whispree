@@ -157,9 +157,12 @@ final class TrainingDataTests: XCTestCase {
         settings.groqApiKey = "gsk_SECRET_GROQ"
         settings.openaiCompatibleAPIKey = "sk-SECRET_COMPAT"
         settings.openaiCompatibleBaseURL = "https://user:pw@example.com/v1"
+        settings.mlxAudioModelId = "/Users/secretname/models/Fun-ASR.gguf"
         let json = try XCTUnwrap(TrainingDataRecorder.json(TrainingDataRecorder.settingsSnapshot(settings)))
         XCTAssertFalse(json.contains("SECRET"))
         XCTAssertFalse(json.contains("pw@"))
+        XCTAssertFalse(json.contains("secretname"))
+        XCTAssertFalse(TrainingDataRecorder.sttModelName(settings: settings, type: .mlxAudio).contains("secretname"))
         XCTAssertFalse(json.lowercased().contains("apikey"))
         XCTAssertTrue(json.contains("example.com"))
     }

@@ -313,7 +313,7 @@ final class TrainingDataRecorder {
     static func sttModelName(settings: AppSettings, type: STTProviderType) -> String {
         switch type {
         case .whisperKit: settings.whisperModelId
-        case .mlxAudio: settings.mlxAudioModelId
+        case .mlxAudio: MLXAudioModelSpec.recordedId(for: settings.mlxAudioModelId)
         case .groq: "whisper-large-v3-turbo"
         }
     }
@@ -338,7 +338,7 @@ final class TrainingDataRecorder {
             "customLLMPrompt": settings.customLLMPrompt ?? "",
             "whisperModelId": settings.whisperModelId,
             "llmModelId": settings.llmModelId,
-            "mlxAudioModelId": settings.mlxAudioModelId,
+            "mlxAudioModelId": MLXAudioModelSpec.recordedId(for: settings.mlxAudioModelId),
             "sttProviderType": settings.sttProviderType.rawValue,
             "llmProviderType": settings.llmProviderType.rawValue,
             "openaiModel": settings.openaiModel,

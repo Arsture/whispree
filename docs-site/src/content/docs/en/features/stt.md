@@ -22,7 +22,7 @@ For the simplest start, leave it on **WhisperKit** (local, no setup needed). If 
 When **MLX Audio** is selected in Settings → STT, an **MLX Audio model** list appears below it.
 
 - **Qwen3-ASR-1.7B-8bit** *(default)* — runs with mlx-audio.
-- **Fun-ASR-MLT-Nano (Q8_0)** — a GGUF model run with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp). Covers 31 languages. Selecting it downloads it from Hugging Face.
+- **Fun-ASR-MLT-Nano (Q8_0)** — a GGUF model run with [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp). Covers 31 languages (not Spanish, French, or German). Selecting it downloads it from Hugging Face.
 - **Choose local GGUF file…** — use a GGUF model another app already downloaded, without downloading it again. Whispree never deletes this file.
 
 Before transcribing with a GGUF model, Whispree splits the audio at pauses with Silero VAD and transcribes each part separately, because Fun-ASR tends to drop speech after a pause. It uses a `silero-vad*.gguf` in the model's folder if there is one, otherwise one downloaded from Hugging Face.
