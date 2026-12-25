@@ -1,0 +1,43 @@
+name: Verify WhisperKit E2E (temporary)
+on:
+  push:
+    branches: [ci/verify-e2e]
+permissions:
+  contents: read
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: new, ref: ""}
+          - {name: baseline-dev, ref: 8bfed8f010d4b16a2474a550cf47515d06f66533}
+    name: e2e-${{ matrix.name }}
+    runs-on: macos-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ matrix.ref }}
+      - name: Use the new E2E test on the baseline too
+        if: matrix.ref != ''
+        run: git checkout ${{ github.sha }} -- WhispreeTests/E2E/PipelineE2ETests.swift
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: brew install xcodegen && xcodegen generate
+      - run: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Build and run E2E
+        run: |
+          set -o pipefail
+          xcodebuild -project Whispree.xcodeproj -scheme Whispree -destination 'platform=macOS,arch=arm64' \
+            -skipMacroValidation -skipPackagePluginValidation -derivedDataPath dd \
+            CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" ENABLE_HARDENED_RUNTIME=NO \
+            -only-testing:WhispreeTests/PipelineE2ETests/testWhisperKitTranscribesSpeechWithDomainWords \
+            -only-testing:WhispreeTests/PipelineE2ETests/testWhisperKitProviderSetupAndReady \
+            -only-testing:WhispreeTests/PipelineE2ETests/testWhisperKitTranscribeSilence \
+            test > e2e.log 2>&1 || RC=$?
+          grep -E "@ [0-9.]+$|Test Case|XCT|Executed|TEST|encountered an error" e2e.log | cut -c1-400
+          tail -5 e2e.log | cut -c1-400
+          exit ${RC:-0}
