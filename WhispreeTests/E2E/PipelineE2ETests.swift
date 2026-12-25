@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Whispree
 
@@ -98,6 +99,47 @@ final class PipelineE2ETests: XCTestCase {
         // Should not crash even with domain words set
         let result = try await provider.transcribe(audioBuffer: silence, language: nil, promptTokens: nil)
         XCTAssertNotNil(result)
+    }
+
+    /// Regression for #15: with domain words on, WhisperKit 0.18.0 returned "" for valid speech.
+    func testWhisperKitTranscribesSpeechWithDomainWords() async throws {
+        let speech = try synthesizedSpeech("Hello, this is a short dictation test.")
+        let provider = try await getOrCreateProvider()
+        let previousSets = provider.domainWordSets
+        defer { provider.domainWordSets = previousSets }
+
+        provider.domainWordSets = []
+        let plain = try await provider.transcribe(audioBuffer: speech, language: .english, promptTokens: nil)
+        XCTAssertTrue(plain.text.lowercased().contains("test"), "Without domain words: \(plain.text)")
+
+        provider.domainWordSets = [DomainWordSet.generateDefault(domain: .itDev)]
+        XCTAssertNotNil(provider.buildPromptTokens(from: provider.domainWordSets))
+        let prompted = try await provider.transcribe(audioBuffer: speech, language: .english, promptTokens: nil)
+        XCTAssertTrue(prompted.text.lowercased().contains("test"), "With domain words: \(prompted.text)")
+    }
+
+    /// 16 kHz mono speech from the macOS `say` command, so the test needs no audio fixture.
+    private func synthesizedSpeech(_ text: String) throws -> [Float] {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("whispree-test-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let say = Process()
+        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+        say.arguments = ["-o", url.path, "--data-format=LEI16@16000", text]
+        try say.run()
+        say.waitUntilExit()
+        try XCTSkipIf(say.terminationStatus != 0, "`say` is not available")
+
+        let file = try AVAudioFile(forReading: url)
+        guard file.length > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
+        else {
+            throw XCTSkip("`say` produced no audio")
+        }
+        try file.read(into: buffer)
+        let channel = try XCTUnwrap(buffer.floatChannelData?[0])
+        return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
     }
 
     // MARK: - US-002: LLM Provider Lifecycle

@@ -149,7 +149,7 @@ Wants to be [OpenCode](https://github.com/nicepkg/opencode). Still a long way to
 | | STT | LLM |
 |---|---|---|
 | **Cloud (Recommended)** | [Groq](https://groq.com/) — accurate, fast | [OpenAI via Codex CLI](https://github.com/openai/codex) — use your existing account |
-| **Local** | [WhisperKit](https://github.com/argmaxinc/WhisperKit) — CoreML+ANE, decent accuracy | [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) + Python MLX workers — local text/VLM models |
+| **Local** | [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) — CoreML+ANE, decent accuracy | [mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm) + Python MLX workers — local text/VLM models |
 | **Local** | [MLX Audio](https://github.com/ml-explore/mlx-audio) — fast, lightweight | [MLXVLM](https://github.com/ml-explore/mlx-swift-lm) — vision model (screenshot context) |
 
 ### Supported Models

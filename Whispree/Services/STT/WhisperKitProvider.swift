@@ -52,7 +52,9 @@ final class WhisperKitProvider: STTProvider, @unchecked Sendable {
             temperatureFallbackCount: 0,
             detectLanguage: langCode == nil,
             wordTimestamps: false,
-            noSpeechThreshold: 0.5
+            // argmax-oss-swift 1.2.0 started applying this threshold (0.18.0 always saw probability 0).
+            // Keep it off so quiet speech is never dropped as silence.
+            noSpeechThreshold: nil
         )
 
         // Prompt tokens disable WhisperKit's prefill cache, so keep interactive

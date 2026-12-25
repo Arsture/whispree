@@ -80,7 +80,7 @@ xcodebuild ... test                  # 테스트 (E2E 포함)
 - Screen Recording 권한 필수 (스크린샷 캡처)
 
 ### SPM Dependencies
-- WhisperKit 0.9.0+ — STT (CoreML + Neural Engine); resolved package may be newer
+- argmax-oss-swift 1.1.0+ (`WhisperKit` product) — STT (CoreML + Neural Engine); resolved package may be newer. 1.1.0 미만은 promptTokens 사용 시 빈 전사 버그가 있음
 - mlx-swift-lm — 로컬 LLM/VLM 추론 (MLXLLM, MLXVLM, MLXLMCommon)
 - KeyboardShortcuts 2.0.0+ — 전역 핫키
 - LaunchAtLogin 1.0.0+ — 로그인 항목
