@@ -1,0 +1,16 @@
+name: Verify worker (temporary)
+on:
+  push:
+    branches: [ci/verify-worker]
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      TRANSCRIBE_BACKEND: cpu
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install uv
+      - run: uv run --project mlx-worker python .github/verify/check.py 2>/dev/null
